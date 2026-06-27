@@ -1,0 +1,35 @@
+{
+  "document": "samples/acme_employee_handbook.pdf",
+  "cases": [
+    {
+      "question": "How many days of paid annual leave do employees get?",
+      "expected_page": 2,
+      "must_include": ["18"]
+    },
+    {
+      "question": "How many sick leave days are provided per year?",
+      "expected_page": 2,
+      "must_include": ["12"]
+    },
+    {
+      "question": "Who approves an expense of INR 30,000?",
+      "expected_page": 3,
+      "must_include": ["department head"]
+    },
+    {
+      "question": "What is the maximum screen lock timeout for remote devices?",
+      "expected_page": 2,
+      "must_include": ["5"]
+    },
+    {
+      "question": "How much can be claimed per year for home-office equipment?",
+      "expected_page": 1,
+      "must_include": ["15,000"]
+    },
+    {
+      "question": "When are performance reviews held?",
+      "expected_page": 2,
+      "must_include": ["June", "December"]
+    }
+  ]
+}

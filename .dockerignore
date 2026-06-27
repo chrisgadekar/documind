@@ -1,0 +1,10 @@
+.venv/
+.ollama/
+data/
+__pycache__/
+*.pyc
+.git/
+.env
+tests/
+eval/
+*.md

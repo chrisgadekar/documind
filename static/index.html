@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocuMind — AI Document Q&A</title>
+  <style>
+    :root {
+      --bg:#f6f7f9; --panel:#ffffff; --ink:#1b2230; --muted:#6b7280;
+      --line:#e6e8ec; --accent:#2563eb; --accent-soft:#eff4ff; --user:#eef2ff;
+      --user-line:#e0e7ff; --code:#f1f3f7; --passage:#fbfcfe; --mark:#fde68a;
+      --shadow:0 1px 3px rgba(16,24,40,.06),0 1px 2px rgba(16,24,40,.04);
+    }
+    [data-theme="dark"] {
+      --bg:#0f1116; --panel:#171a21; --ink:#e6e8ee; --muted:#8b93a7;
+      --line:#262b36; --accent:#5b8cff; --accent-soft:#1b2436; --user:#1e2740;
+      --user-line:#2a3a63; --code:#1f2430; --passage:#12151c; --mark:#5c4a12;
+      --shadow:0 1px 3px rgba(0,0,0,.35);
+    }
+    * { box-sizing:border-box; }
+    html,body { height:100%; }
+    body { margin:0; background:var(--bg); color:var(--ink);
+           font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+           display:flex; flex-direction:column; height:100vh; transition:background .2s,color .2s; }
+
+    header { background:var(--panel); border-bottom:1px solid var(--line);
+             padding:11px 20px; display:flex; align-items:center; gap:12px; z-index:5; flex-wrap:wrap; }
+    .brand { display:flex; align-items:baseline; gap:10px; }
+    .brand h1 { font-size:18px; margin:0; letter-spacing:-.2px; }
+    .brand .tag { color:var(--muted); font-size:12px; }
+    .controls { margin-left:auto; display:flex; align-items:center; gap:8px; }
+    select, .iconbtn { background:var(--panel); color:var(--ink); border:1px solid var(--line);
+            border-radius:8px; padding:7px 10px; font-size:13px; cursor:pointer; max-width:230px; }
+    .iconbtn { display:inline-flex; align-items:center; gap:5px; }
+    .iconbtn:hover { border-color:var(--accent); }
+    .btn { background:var(--accent); color:#fff; border:none; padding:8px 13px; border-radius:8px;
+           cursor:pointer; font-size:13.5px; font-weight:500; display:inline-flex; align-items:center; gap:6px; }
+    .btn:hover { filter:brightness(1.07); }
+    .btn:disabled { opacity:.45; cursor:not-allowed; }
+
+    .statusbar { background:var(--panel); border-bottom:1px solid var(--line); padding:0 20px; }
+    .statusbar .inner { max-width:820px; margin:0 auto; font-size:12.5px; color:var(--muted);
+            min-height:0; height:0; overflow:hidden; transition:height .15s, padding .15s; }
+    .statusbar.show .inner { height:34px; padding:8px 0; }
+    .doc-pill.error { color:#e0564b; }
+
+    main { flex:1; overflow-y:auto; }
+    .wrap { max-width:820px; margin:0 auto; padding:24px 20px 8px; }
+
+    .empty { text-align:center; padding:58px 16px 34px; }
+    .empty .logo { font-size:40px; }
+    .empty h2 { margin:14px 0 6px; font-size:22px; letter-spacing:-.3px; }
+    .empty p { color:var(--muted); margin:0 0 24px; font-size:14.5px; }
+    .examples { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:600px; margin:0 auto; }
+    .example { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:13px 15px;
+               text-align:left; cursor:pointer; font-size:13.5px; color:var(--ink); box-shadow:var(--shadow); }
+    .example:hover { border-color:var(--accent); }
+    .example b { display:block; color:var(--muted); font-size:11px; font-weight:600;
+                 text-transform:uppercase; letter-spacing:.4px; margin-bottom:3px; }
+
+    .msg { margin-bottom:20px; }
+    .msg .who { font-size:11.5px; color:var(--muted); margin-bottom:5px; font-weight:600;
+                text-transform:uppercase; letter-spacing:.4px; }
+    .msg.user { display:flex; flex-direction:column; align-items:flex-end; }
+    .msg.user .bubble { background:var(--user); border:1px solid var(--user-line); }
+    .bubble { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:13px 16px;
+              box-shadow:var(--shadow); max-width:90%; line-height:1.6; font-size:14.5px; }
+    .bubble p { margin:0 0 10px; } .bubble p:last-child { margin-bottom:0; }
+    .bubble ul,.bubble ol { margin:6px 0 10px; padding-left:22px; }
+    .bubble code { background:var(--code); padding:1px 5px; border-radius:5px; font-size:13px; }
+    .cursor::after { content:'▋'; color:var(--accent); animation:blink 1s steps(1) infinite; margin-left:1px; }
+    @keyframes blink { 50% { opacity:0; } }
+
+    .sources { margin-top:10px; display:flex; flex-wrap:wrap; gap:7px; }
+    .chip { background:var(--accent-soft); color:var(--accent); border:1px solid var(--user-line);
+            border-radius:999px; padding:4px 11px; font-size:12px; cursor:pointer; font-weight:500;
+            display:inline-flex; align-items:center; gap:5px; }
+    .chip:hover { filter:brightness(.97); }
+    .passage { margin-top:9px; background:var(--passage); border:1px solid var(--line);
+               border-left:3px solid var(--accent); border-radius:8px; padding:11px 13px; font-size:13px;
+               line-height:1.55; white-space:pre-wrap; display:none; }
+    .passage.open { display:block; }
+    .passage mark { background:var(--mark); color:inherit; padding:0 2px; border-radius:3px; }
+    .passage .src-head { font-size:11px; color:var(--muted); font-weight:600; margin-bottom:5px;
+                         text-transform:uppercase; letter-spacing:.3px; }
+    .metrics { margin-top:9px; font-size:11.5px; color:var(--muted); display:flex; gap:12px; flex-wrap:wrap; }
+    .metrics span { display:inline-flex; align-items:center; gap:4px; }
+
+    .composer-wrap { border-top:1px solid var(--line); background:var(--panel); }
+    form { max-width:820px; margin:0 auto; display:flex; gap:10px; padding:14px 20px; }
+    input[type=text] { flex:1; background:var(--panel); border:1px solid var(--line); color:var(--ink);
+                       padding:12px 15px; border-radius:10px; font-size:14.5px; outline:none; }
+    input[type=text]:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+
+    #drop { position:fixed; inset:0; background:rgba(37,99,235,.06); border:3px dashed var(--accent);
+            display:none; align-items:center; justify-content:center; z-index:50; }
+    #drop.show { display:flex; }
+    #drop div { background:var(--panel); padding:22px 30px; border-radius:14px; font-size:16px;
+                font-weight:600; color:var(--accent); box-shadow:0 8px 30px rgba(16,24,40,.18); }
+    .spin { width:13px; height:13px; border:2px solid var(--user-line); border-top-color:var(--accent);
+            border-radius:50%; display:inline-block; animation:rot .7s linear infinite; vertical-align:-2px; }
+    @keyframes rot { to { transform:rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>📄 DocuMind</h1>
+      <span class="tag">RAG Document Q&amp;A · FastAPI · LangChain · ChromaDB</span>
+    </div>
+    <div class="controls">
+      <select id="docSelect" title="Scope questions to a document">
+        <option value="">All documents</option>
+      </select>
+      <button class="iconbtn" id="themeBtn" title="Toggle theme">🌙</button>
+      <button class="iconbtn" id="exportBtn" title="Export conversation">⬇ Export</button>
+      <button class="iconbtn" id="clearBtn" title="Clear conversation">🧹 Clear</button>
+      <button class="btn" id="uploadBtn">＋ Upload PDF</button>
+      <input id="file" type="file" accept="application/pdf" hidden />
+    </div>
+  </header>
+
+  <div class="statusbar" id="statusbar"><div class="inner"><span class="doc-pill" id="docpill"></span></div></div>
+
+  <main>
+    <div class="wrap" id="wrap">
+      <div class="empty" id="empty">
+        <div class="logo">📄</div>
+        <h2>Ask questions about your documents</h2>
+        <p>Upload one or more PDFs (text or scanned) and get answers grounded in their pages — with citations.</p>
+        <div class="examples" id="examples">
+          <div class="example" data-q="Summarize this document in 3 bullet points.">
+            <b>Summarize</b>Summarize this document in 3 bullet points.</div>
+          <div class="example" data-q="What are the key dates or deadlines mentioned?">
+            <b>Extract</b>What are the key dates or deadlines mentioned?</div>
+          <div class="example" data-q="What does this document say about eligibility or requirements?">
+            <b>Find</b>What does it say about eligibility or requirements?</div>
+          <div class="example" data-q="List any amounts, limits, or numbers stated in the document.">
+            <b>Numbers</b>List any amounts, limits, or numbers stated.</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="composer-wrap">
+    <form id="form">
+      <input id="q" type="text" placeholder="Ask a question…  (follow-ups remember the conversation)" autocomplete="off" />
+      <button class="btn" id="send" type="submit">Ask</button>
+    </form>
+  </div>
+
+  <div id="drop"><div>Drop your PDF to index it</div></div>
+
+  <script>
+    const $ = s => document.querySelector(s);
+    const wrap=$('#wrap'), empty=$('#empty'), docpill=$('#docpill'), statusbar=$('#statusbar');
+    const fileInput=$('#file'), form=$('#form'), q=$('#q'), send=$('#send'), docSelect=$('#docSelect');
+    let docId='', busy=false;
+    const history=[];                       // [{role, content}] conversation memory
+
+    /* ---------- theme ---------- */
+    const savedTheme = localStorage.getItem('dm-theme');
+    if (savedTheme==='dark') { document.body.dataset.theme='dark'; $('#themeBtn').textContent='☀'; }
+    $('#themeBtn').onclick = () => {
+      const dark = document.body.dataset.theme==='dark';
+      document.body.dataset.theme = dark?'':'dark';
+      $('#themeBtn').textContent = dark?'🌙':'☀';
+      localStorage.setItem('dm-theme', dark?'light':'dark');
+    };
+
+    /* ---------- markdown ---------- */
+    function md(t) {
+      let h=t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      h=h.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+      const lines=h.split('\n'); let out=[], list=false;
+      for (let ln of lines) {
+        const m=ln.match(/^\s*[-*]\s+(.*)/)||ln.match(/^\s*\d+\.\s+(.*)/);
+        if (m){ if(!list){list=true;out.push('<ul>');} out.push('<li>'+m[1]+'</li>'); }
+        else { if(list){out.push('</ul>');list=false;} if(ln.trim()) out.push('<p>'+ln+'</p>'); }
+      }
+      if (list) out.push('</ul>');
+      return out.join('');
+    }
+    const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+    function addMsg(who, cls) {
+      empty.style.display='none';
+      const m=document.createElement('div'); m.className='msg '+cls;
+      m.innerHTML=`<div class="who">${who}</div>`;
+      const b=document.createElement('div'); b.className='bubble'; m.appendChild(b); wrap.appendChild(m);
+      scrollDown(); return { msg:m, bubble:b };
+    }
+    const scrollDown = () => { const mn=document.querySelector('main'); mn.scrollTop=mn.scrollHeight; };
+    function setPill(html, isErr=false) {
+      docpill.innerHTML=html; docpill.className='doc-pill'+(isErr?' error':'');
+      statusbar.classList.add('show');
+    }
+
+    /* ---------- documents ---------- */
+    async function refreshDocs(selectId) {
+      const docs=await (await fetch('/api/documents')).json();
+      docSelect.innerHTML='<option value="">All documents'+(docs.length?` (${docs.length})`:'')+'</option>'
+        + docs.map(d=>`<option value="${d.doc_id}">${esc(d.filename)} · ${d.chunks}ch</option>`).join('')
+        + (docs.length?'<option value="__clear__">🗑 Clear all documents…</option>':'');
+      if (selectId!==undefined) { docSelect.value=selectId; docId=selectId; }
+    }
+    docSelect.onchange = async () => {
+      if (docSelect.value==='__clear__') {
+        if (confirm('Remove all indexed documents?')) {
+          await fetch('/api/documents',{method:'DELETE'});
+          docId=''; await refreshDocs(''); setPill('All documents cleared.');
+        } else { docSelect.value=docId; }
+        return;
+      }
+      docId=docSelect.value;
+    };
+
+    /* ---------- upload ---------- */
+    async function uploadFile(f) {
+      if (!f || f.type!=='application/pdf') { setPill('Please choose a PDF', true); return; }
+      busy=true; send.disabled=true;
+      setPill(`<span class="spin"></span> Indexing ${esc(f.name)}…  (OCR runs automatically for scanned PDFs)`);
+      const fd=new FormData(); fd.append('file', f);
+      let res; try { res=await fetch('/api/upload',{method:'POST',body:fd}); }
+      catch { setPill('Upload failed (network)', true); busy=false; send.disabled=false; return; }
+      if (!res.ok) {
+        let detail='Upload failed'; try{ detail=(await res.json()).detail||detail; }catch{}
+        setPill('⚠ '+detail, true);
+        addMsg('DocuMind','bot').bubble.innerHTML=md(
+          `Couldn't index **${f.name}**: ${detail}\n\nIf it's a scanned image, OCR is attempted automatically — this PDF may be empty or unreadable.`);
+        busy=false; send.disabled=false; fileInput.value=''; return;
+      }
+      const d=await res.json();
+      await refreshDocs(d.doc_id);
+      setPill(`✅ ${esc(d.filename)} · ${d.chunks} chunks indexed · now querying this document`);
+      addMsg('DocuMind','bot').bubble.innerHTML=md(`Indexed **${d.filename}** (${d.chunks} chunks). Ask me anything about it.`);
+      busy=false; send.disabled=false; fileInput.value=''; q.focus();
+    }
+    $('#uploadBtn').onclick=()=>fileInput.click();
+    fileInput.onchange=()=>uploadFile(fileInput.files[0]);
+    const drop=$('#drop');
+    window.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('show');});
+    window.addEventListener('dragleave',e=>{if(e.relatedTarget===null)drop.classList.remove('show');});
+    window.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('show');if(e.dataTransfer.files[0])uploadFile(e.dataTransfer.files[0]);});
+
+    /* ---------- examples / clear / export ---------- */
+    $('#examples').addEventListener('click',e=>{const ex=e.target.closest('.example');if(!ex)return;q.value=ex.dataset.q;form.requestSubmit();});
+    $('#clearBtn').onclick=()=>{ history.length=0; wrap.querySelectorAll('.msg').forEach(m=>m.remove()); empty.style.display=''; };
+    $('#exportBtn').onclick=()=>{
+      if(!history.length){ alert('Nothing to export yet.'); return; }
+      const md=history.map(m=>`**${m.role==='user'?'You':'DocuMind'}:** ${m.content}`).join('\n\n');
+      const blob=new Blob(['# DocuMind conversation\n\n'+md+'\n'],{type:'text/markdown'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='documind-conversation.md'; a.click();
+    };
+
+    /* ---------- ask ---------- */
+    function highlight(text, question) {
+      let h=esc(text);
+      const terms=[...new Set(question.toLowerCase().match(/[a-z0-9]{4,}/g)||[])];
+      for (const t of terms) h=h.replace(new RegExp('\\b('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>');
+      return h;
+    }
+    function renderSources(bubble, sources, question) {
+      const box=document.createElement('div'); box.className='sources'; const pas=document.createElement('div');
+      sources.forEach(s=>{
+        const chip=document.createElement('span'); chip.className='chip';
+        chip.innerHTML=`📎 ${esc(s.filename)} · p.${s.page} · ${Math.round(s.score*100)}%`;
+        const p=document.createElement('div'); p.className='passage';
+        p.innerHTML=`<div class="src-head">${esc(s.filename)} — page ${s.page}</div>`+highlight(s.text||'', question);
+        chip.onclick=()=>p.classList.toggle('open');
+        box.appendChild(chip); pas.appendChild(p);
+      });
+      bubble.appendChild(box); bubble.appendChild(pas);
+    }
+    function renderMetrics(bubble, m) {
+      const total=(m.retrieval_ms||0)+(m.generation_ms||0);
+      const toks=(m.prompt_tokens||0)+(m.completion_tokens||0);
+      const parts=[`⚡ ${total} ms`, `📑 ${m.chunks} chunks`];
+      if (toks) parts.push(`🔢 ${toks} tokens`);
+      if (m.model) parts.push(`🤖 ${m.model}`);
+      const d=document.createElement('div'); d.className='metrics';
+      d.innerHTML=parts.map(p=>`<span>${p}</span>`).join('');
+      bubble.appendChild(d);
+    }
+
+    form.onsubmit=async(e)=>{
+      e.preventDefault();
+      const question=q.value.trim(); if(!question||busy) return;
+      q.value=''; busy=true; send.disabled=true;
+      addMsg('You','user').bubble.textContent=question;
+      const { bubble }=addMsg('DocuMind','bot'); bubble.classList.add('cursor');
+
+      const sendHistory=history.slice(-8);   // last 4 turns
+      let res;
+      try {
+        res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({question, doc_id:docId||null, history:sendHistory})});
+      } catch { bubble.textContent='Network error.'; bubble.classList.remove('cursor'); busy=false; send.disabled=false; return; }
+
+      const reader=res.body.getReader(), dec=new TextDecoder();
+      let buf='', answer='', sources=[], meta=null;
+      while (true) {
+        const { value, done }=await reader.read(); if (done) break;
+        buf+=dec.decode(value,{stream:true});
+        const parts=buf.split('\n\n'); buf=parts.pop();
+        for (const ev of parts) {
+          const type=(ev.match(/event: ?(\w+)/)||[])[1];
+          const dl=(ev.match(/data: ?(.*)/s)||[])[1]; if (dl===undefined) continue;
+          const data=JSON.parse(dl);
+          if (type==='token'){ answer+=data; bubble.innerHTML=md(answer); bubble.classList.add('cursor'); scrollDown(); }
+          else if (type==='sources'){ sources=data; }
+          else if (type==='meta'){ meta=data; }
+        }
+      }
+      bubble.classList.remove('cursor'); bubble.innerHTML=md(answer);
+      if (sources.length) renderSources(bubble, sources, question);
+      if (meta) renderMetrics(bubble, meta);
+      history.push({role:'user',content:question},{role:'assistant',content:answer});
+      busy=false; send.disabled=false; q.focus();
+    };
+
+    refreshDocs();   // populate dropdown on load
+  </script>
+</body>
+</html>
